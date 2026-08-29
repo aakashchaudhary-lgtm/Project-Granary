@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1F3864">
+<title>Bin Floor Census &mdash; Scan</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+--navy:#1F3864;--navy2:#2d4d85;--bg:#f4f6fa;--card:#fff;--line:#e2e6ee;--muted:#6b7385;
+--ok:#0a7d3f;--okbg:#e6f6ec;--new:#b45309;--newbg:#fff4e5;--no:#c62828;--nobg:#fdecec;
+--dup:#5b6478;--dupbg:#eef1f7;
+}
+html,body{margin:0;padding:0}
+body{font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:#1a1d26;font-size:15px;line-height:1.45}
+.wrap{max-width:760px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:0 0 4px;color:var(--navy)}
+h2{font-size:16px;margin:0 0 10px;color:var(--navy)}
+.sub{color:var(--muted);font-size:13px;margin:0 0 18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:14px}
+label{display:block;font-size:13px;font-weight:bold;margin:14px 0 6px;color:#333}
+label .req{color:var(--no)}
+input,select{width:100%;padding:13px 12px;font-size:16px;font-family:inherit;border:1px solid #c8cede;border-radius:9px;background:#fff}
+input:focus,select:focus{outline:none;border-color:var(--navy);box-shadow:0 0 0 3px rgba(31,56,100,.12)}
+.err{border-color:var(--no)!important;background:#fffafa}
+.errmsg{color:var(--no);font-size:12px;margin-top:5px;display:none}
+.errmsg.on{display:block}
+button{font-family:inherit;cursor:pointer;border:none}
+.btn{width:100%;padding:15px;font-size:16px;font-weight:bold;border-radius:9px;background:var(--navy);color:#fff;margin-top:20px}
+.btn:active{background:var(--navy2)}
+.btn.ghost{background:#fff;color:var(--navy);border:1.5px solid var(--navy);margin-top:10px}
+.btn.danger{background:#fff;color:var(--no);border:1.5px solid var(--no)}
+.btn:disabled{background:#aeb5c4;cursor:not-allowed}
+.hide{display:none!important}
+
+/* ---------- searchable store picker ---------- */
+.picker{position:relative}
+.picker input{padding-right:38px}
+.picker .clr{position:absolute;right:6px;top:6px;width:30px;height:34px;background:none;color:var(--muted);font-size:18px;line-height:1}
+.picker .list{position:absolute;z-index:30;left:0;right:0;top:calc(100% + 4px);background:#fff;border:1px solid #c8cede;
+  border-radius:9px;box-shadow:0 8px 24px rgba(20,30,50,.14);max-height:260px;overflow-y:auto;display:none}
+.picker.open .list{display:block}
+.picker .opt{padding:12px 13px;border-bottom:1px solid #f0f2f7;cursor:pointer;display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.picker .opt:last-child{border-bottom:none}
+.picker .opt:hover,.picker .opt.hi{background:#eef3fb}
+.picker .opt b{font-family:"Courier New",monospace;font-size:16px;letter-spacing:.5px}
+.picker .opt small{color:var(--muted);font-size:11.5px;white-space:nowrap}
+.picker .opt mark{background:#ffe9a8;color:inherit;padding:0}
+.picker .none{padding:16px 13px;color:var(--muted);font-size:13px;text-align:center}
+
+/* ---------- scanner ---------- */
+.hdr{position:sticky;top:0;z-index:50;background:var(--navy);color:#fff;padding:9px 14px 10px}
+.hdr .top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.hdr .st{font-size:16px;font-weight:bold;letter-spacing:.5px}
+.hdr .who{font-size:11px;opacity:.85;margin-top:1px}
+.stat{display:flex;gap:8px;margin-top:9px}
+.stat div{flex:1;background:rgba(255,255,255,.13);border-radius:8px;padding:7px 6px;text-align:center}
+.stat b{display:block;font-size:19px;font-variant-numeric:tabular-nums;line-height:1.15}
+.stat span{font-size:10px;opacity:.9;letter-spacing:.3px}
+.stat .hot{background:rgba(251,191,36,.28)}
+.syncline{display:flex;align-items:center;gap:6px;font-size:11px;margin-top:8px;opacity:.92}
+.syncline i{width:7px;height:7px;border-radius:50%;background:#4ade80;display:block;flex:0 0 auto}
+.syncline.busy i{background:#fbbf24}.syncline.off i{background:#f87171}
+
+.camwrap{position:relative;background:#000;aspect-ratio:4/3;overflow:hidden}
+.camwrap video{width:100%;height:100%;object-fit:cover;display:block}
+.reticle{position:absolute;inset:0;pointer-events:none;display:flex;align-items:center;justify-content:center}
+.reticle div{width:62%;aspect-ratio:1;border:3px solid rgba(255,255,255,.9);border-radius:16px;
+  box-shadow:0 0 0 2000px rgba(0,0,0,.32)}
+.reticle.hit div{border-color:#4ade80}
+.camtools{position:absolute;left:0;right:0;bottom:0;display:flex;gap:8px;padding:10px}
+.camtools button{flex:1;padding:10px;font-size:12.5px;font-weight:bold;border-radius:8px;
+  background:rgba(0,0,0,.55);color:#fff;backdrop-filter:blur(4px)}
+.camoff{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;
+  gap:12px;color:#fff;padding:24px;text-align:center;font-size:13.5px;background:#111}
+.camoff button{padding:11px 18px;border-radius:8px;background:#fff;color:#111;font-weight:bold;font-size:14px}
+
+.lastscan{padding:13px 16px;text-align:center;border-bottom:1px solid var(--line);background:#fff}
+.lastscan .bid{font-family:"Courier New",monospace;font-size:26px;font-weight:bold;letter-spacing:1px;word-break:break-all}
+.lastscan .st2{display:inline-block;margin-top:6px;font-size:11.5px;font-weight:bold;padding:4px 10px;border-radius:14px}
+.lastscan.idle{color:var(--muted);font-size:13px;padding:19px 16px}
+.st2.new{background:var(--newbg);color:var(--new)}
+.st2.known{background:var(--okbg);color:var(--ok)}
+.st2.dup{background:var(--dupbg);color:var(--dup)}
+.st2.bad{background:var(--nobg);color:var(--no)}
+.scanhold{position:absolute;inset:0;z-index:4;background:rgba(10,16,30,.9);color:#fff;display:flex;
+  align-items:center;justify-content:center;text-align:center;padding:22px}
+.scanhold.hide{display:none!important}
+.scanhold .inner{width:100%;max-width:340px}
+.scanhold .k{font-size:12px;font-weight:bold;text-transform:uppercase;letter-spacing:.8px;opacity:.78}
+.scanhold .bin{font-family:"Courier New",monospace;font-size:34px;line-height:1.1;font-weight:bold;letter-spacing:1px;
+  word-break:break-all;margin:12px 0}
+.scanhold .pill{display:inline-block;font-size:12px;font-weight:bold;padding:5px 12px;border-radius:16px;background:#e8f0fe;color:#174ea6}
+.scanhold .pill.new{background:var(--newbg);color:var(--new)}
+.scanhold .pill.known{background:var(--okbg);color:var(--ok)}
+.scanhold .pill.bad{background:var(--nobg);color:var(--no)}
+.scanhold .msg{font-size:13px;line-height:1.4;margin:14px auto 0;color:#d9e2f3;max-width:270px}
+.scanhold .next{width:100%;max-width:260px;margin-top:18px;padding:14px;border-radius:9px;background:#fff;color:var(--navy);
+  font-size:16px;font-weight:bold}
+
+.manual{background:#fff;border-top:1px solid var(--line);padding:12px 16px}
+.manual .row{display:flex;gap:8px}
+.manual input{flex:1;font-family:"Courier New",monospace;font-size:17px;letter-spacing:.5px;text-transform:uppercase}
+.manual button{flex:0 0 88px;border-radius:9px;background:var(--navy);color:#fff;font-weight:bold;font-size:14px}
+.manual .hint{font-size:11.5px;color:var(--muted);margin-top:7px}
+
+.item{background:#fff;border:1px solid var(--line);border-radius:9px;padding:10px 12px;margin:7px 0;
+  display:flex;align-items:center;gap:10px}
+.item .bid{font-family:"Courier New",monospace;font-size:16px;font-weight:bold;flex:1;min-width:0;word-break:break-all}
+.item .tag{font-size:10px;font-weight:bold;padding:3px 7px;border-radius:5px;white-space:nowrap}
+.item .tag.new{background:var(--newbg);color:var(--new)}
+.item .tag.known{background:var(--okbg);color:var(--ok)}
+.item .tag.typed{background:#e8f0fe;color:#174ea6}
+.item .x{flex:0 0 auto;width:30px;height:30px;border-radius:6px;background:#f4f6fa;color:var(--no);font-size:17px;font-weight:bold}
+.listhd{display:flex;justify-content:space-between;align-items:baseline;margin:16px 0 4px}
+.listhd h2{margin:0}
+.listhd a{font-size:12.5px;color:var(--navy)}
+.empty{text-align:center;color:var(--muted);padding:30px 16px;font-size:13.5px}
+.foot{padding:8px 0 40px}
+.banner{background:var(--newbg);border:1px solid #f5d9a8;border-left:4px solid var(--new);border-radius:9px;
+  padding:12px 14px;margin-bottom:14px;font-size:13px;color:#6b4708}
+.banner.info{background:#eaf2ff;border-color:#c3d8f7;border-left-color:var(--navy);color:#17335e}
+.sumrow{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);font-size:14px}
+.sumrow:last-child{border-bottom:none}
+.sumrow b{font-variant-numeric:tabular-nums;text-align:right}
+.big{text-align:center;padding:8px 0 4px}
+.big .n{font-size:38px;font-weight:bold;color:var(--navy)}
+.code{font-family:"Courier New",monospace;background:#eef1f7;padding:2px 6px;border-radius:4px;font-size:13px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;background:#1a1d26;color:#fff;padding:11px 18px;
+  border-radius:8px;font-size:13px;z-index:99;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90%;text-align:center}
+.toast.on{opacity:.94}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;
+  border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px;margin-right:7px}
+@keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<!-- ===================== LOGIN ===================== -->
+<div id="login">
+  <div class="wrap">
+    <h1>Bin Floor Census</h1>
+    <p class="sub">Scan every bin on the floor &middot; type the ones without a standard label</p>
+    <div class="card">
+      <h2>Your details</h2>
+
+      <label for="f_store">Store Code <span class="req">*</span></label>
+      <div class="picker" id="pick">
+        <input id="f_store" type="text" autocomplete="off" spellcheck="false"
+               placeholder="Type to search store code…">
+        <button class="clr" id="clr" type="button" aria-label="Clear">&times;</button>
+        <div class="list" id="plist"></div>
+      </div>
+      <div class="errmsg" id="e_store">Please select your store code.</div>
+
+      <label for="f_desig">Designation <span class="req">*</span></label>
+      <select id="f_desig">
+        <option value="">Select…</option>
+        <option>Store Manager</option>
+        <option>Assistant Store Manager</option>
+        <option>Shift In-charge</option>
+        <option>Inventory Executive</option>
+        <option>Store Associate</option>
+        <option>Area Manager</option>
+        <option>Other</option>
+      </select>
+      <div class="errmsg" id="e_desig">Please select your designation.</div>
+
+      <label for="f_name">Full Name <span class="req">*</span></label>
+      <input id="f_name" type="text" autocomplete="name" placeholder="e.g. Rahul Sharma">
+      <div class="errmsg" id="e_name">Please enter your name.</div>
+
+      <label for="f_emp">Employee ID <span class="req">*</span></label>
+      <input id="f_emp" type="text" autocomplete="off" placeholder="e.g. FYND12345">
+      <div class="errmsg" id="e_emp">Please enter your employee ID.</div>
+
+      <label for="f_num">Contact Number <span class="req">*</span></label>
+      <input id="f_num" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit mobile number">
+      <div class="errmsg" id="e_num">Enter a valid 10-digit mobile number.</div>
+
+      <div id="storeinfo" class="banner hide"></div>
+      <button class="btn" id="start">Start Scanning</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== SCANNER ===================== -->
+<div id="scan" class="hide">
+  <div class="hdr">
+    <div class="top">
+      <div><div class="st" id="h_store">—</div><div class="who" id="h_who">—</div></div>
+    </div>
+    <div class="stat">
+      <div><b id="c_tot">0</b><span>CAPTURED</span></div>
+      <div class="hot"><b id="c_new">0</b><span>NOT IN SYSTEM</span></div>
+      <div><b id="c_known">0</b><span>IN SYSTEM</span></div>
+      <div><b id="c_typed">0</b><span>TYPED</span></div>
+    </div>
+    <div class="syncline" id="sync"><i></i><span id="synctxt">Ready</span></div>
+  </div>
+
+  <div class="camwrap" id="camwrap">
+    <video id="video" playsinline muted></video>
+    <div class="reticle" id="reticle"><div></div></div>
+    <div class="camtools">
+      <button id="torch" class="hide">Torch</button>
+      <button id="pause">Pause</button>
+    </div>
+    <div class="camoff hide" id="camoff"></div>
+    <div class="scanhold hide" id="scanhold" aria-live="assertive">
+      <div class="inner">
+        <div class="k" id="holdk">Scanned bin</div>
+        <div class="bin" id="holdbin"></div>
+        <span class="pill" id="holdstatus"></span>
+        <div class="msg" id="holdmsg"></div>
+        <button class="next" id="nextbin" type="button">Next Bin</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="lastscan idle" id="last">Point the camera at a bin QR code</div>
+
+  <div class="manual">
+    <div class="row">
+      <input id="m_bin" type="text" maxlength="60" autocomplete="off" spellcheck="false"
+             autocapitalize="characters" placeholder="Type a bin ID…">
+      <button id="m_add">Add</button>
+    </div>
+    <div class="hint">Use this for bins with no QR label, or IDs that aren't in the standard <b>101-1-5</b> format.</div>
+  </div>
+
+  <div class="wrap">
+    <div id="offbanner"></div>
+    <div class="listhd">
+      <h2>Captured <span id="l_n">(0)</span></h2>
+      <a href="#" id="clearall">Clear all</a>
+    </div>
+    <div id="list"><div class="empty">Nothing captured yet.</div></div>
+    <div class="foot">
+      <button class="btn" id="finish">Finish &amp; Submit</button>
+      <button class="btn ghost" id="back">Back to details</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== DONE ===================== -->
+<div id="done" class="hide">
+  <div class="wrap">
+    <div class="card"><div class="big"><div class="n" id="d_n">0</div><div class="sub" style="margin:0">bins captured</div></div></div>
+    <div class="card"><h2>Summary</h2><div id="d_sum"></div></div>
+    <div class="card" id="d_pre">
+      <h2>Send to central team</h2>
+      <p class="sub" style="margin-bottom:0">Uploads every captured bin to the census sheet.</p>
+      <button class="btn" id="dosubmit">Submit census</button>
+      <button class="btn ghost" id="reopen">Back to scanning</button>
+    </div>
+    <div class="card hide" id="d_post">
+      <h2>Submitted</h2>
+      <div id="d_receipt"></div>
+      <button class="btn ghost" id="dl">Download a copy (CSV)</button>
+      <button class="btn ghost" id="again">Start a new walk</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* =========================================================================
+   Bin Floor Census — scan every physical bin, type the odd ones.
+
+   Sync model is APPEND-ONLY and incremental: the phone keeps a numbered list
+   and pushes only what it has not pushed yet. A full census can be tens of
+   thousands of bins, far past what fits in one sheet cell, so the draft trick
+   used by the validation page does not apply here.
+   ========================================================================= */
+var KEY='bincensus_v1';
+var SYNC_MS=20000, SYNC_AT=25, MAX_BATCH=500;
+
+var MEM={};
+var SS={
+  get:function(k){ try{ var v=localStorage.getItem(k); return v===null?(k in MEM?MEM[k]:null):v; }catch(e){ return (k in MEM)?MEM[k]:null; } },
+  set:function(k,v){ MEM[k]=v; try{ localStorage.setItem(k,v); }catch(e){} },
+  del:function(k){ delete MEM[k]; try{ localStorage.removeItem(k); }catch(e){} }
+};
+
+var STORES=[], MASTER=null;
+var S={ store:'', desig:'', name:'', emp:'', num:'', token:'', offline:false,
+        sessionId:'', scans:[], synced:0, seq:0, submitted:'' };
+var SEEN=Object.create(null);
+var stream=null, detector=null, scanning=false, rafId=null, track=null, TIMER=null, SYNCING=false;
+var HOLD=null, NEEDS_MANUAL_AFTER_QR=false;
+
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function nf(n){ return Number(n).toLocaleString('en-IN'); }
+function toast(m){ var t=$('toast'); t.textContent=m; t.className='toast on'; clearTimeout(t._t); t._t=setTimeout(function(){t.className='toast';},2200); }
+
+/* normalisation must match lib/master.js on the server */
+function norm(b){ return String(b||'').trim().toUpperCase().replace(/[._]/g,'-'); }
+function isStandard(b){ return /^\d{3}-\d-\d$/.test(String(b||'').trim()); }
+
+/* ---------------- api ---------------- */
+function api(path,opts){
+  opts=opts||{};
+  var h={'Content-Type':'application/json'};
+  if(S.token) h.Authorization='Bearer '+S.token;
+  return fetch(path,{method:opts.method||'GET',headers:h,body:opts.body?JSON.stringify(opts.body):undefined,keepalive:!!opts.keepalive})
+    .then(function(r){ return r.json().catch(function(){return {};}).then(function(j){
+      if(!r.ok){ var e=new Error(j.error||('Request failed ('+r.status+')')); e.status=r.status; throw e; }
+      return j; }); });
+}
+
+/* ---------------- searchable store picker ---------------- */
+var PICK={ open:false, hi:-1, filtered:[] };
+function renderPicker(){
+  /* STORES is embedded in this file, so there is no loading or failure state
+     to handle here — the picker works with the network completely down. */
+  var q=$('f_store').value.trim().toUpperCase();
+  var el=$('plist');
+  PICK.filtered = STORES.filter(function(s){ return !q || s.c.indexOf(q)>=0; });
+  if(!PICK.filtered.length){ el.innerHTML='<div class="none">No store code matches “'+esc(q)+'”</div>'; return; }
+  el.innerHTML=PICK.filtered.map(function(s,i){
+    var lbl=s.c;
+    if(q){ var p=s.c.indexOf(q); if(p>=0) lbl=esc(s.c.slice(0,p))+'<mark>'+esc(s.c.substr(p,q.length))+'</mark>'+esc(s.c.slice(p+q.length)); }
+    return '<div class="opt'+(i===PICK.hi?' hi':'')+'" data-c="'+s.c+'"><b>'+lbl+'</b>'
+         + '<small>'+nf(s.m)+' bins in system</small></div>';
+  }).join('');
+}
+function openPicker(){ PICK.open=true; PICK.hi=-1; $('pick').classList.add('open'); renderPicker(); }
+function closePicker(){ PICK.open=false; $('pick').classList.remove('open'); }
+function choose(code){ $('f_store').value=code; closePicker(); showStoreInfo(code); }
+
+$('f_store').addEventListener('focus', openPicker);
+$('f_store').addEventListener('click', openPicker);
+$('f_store').addEventListener('input', function(){ openPicker(); showStoreInfo(selected()); });
+$('f_store').addEventListener('keydown', function(e){
+  if(!PICK.open && (e.key==='ArrowDown'||e.key==='Enter')){ openPicker(); return; }
+  if(e.key==='ArrowDown'){ e.preventDefault(); PICK.hi=Math.min(PICK.hi+1,PICK.filtered.length-1); renderPicker(); scrollHi(); }
+  else if(e.key==='ArrowUp'){ e.preventDefault(); PICK.hi=Math.max(PICK.hi-1,0); renderPicker(); scrollHi(); }
+  else if(e.key==='Enter'){ if(PICK.hi>=0 && PICK.filtered[PICK.hi]){ e.preventDefault(); choose(PICK.filtered[PICK.hi].c); } }
+  else if(e.key==='Escape'){ closePicker(); }
+});
+function scrollHi(){ var n=$('plist').querySelector('.opt.hi'); if(n&&n.scrollIntoView) n.scrollIntoView({block:'nearest'}); }
+/* pointerdown fires before the input loses focus, so the option is chosen
+   before any blur/close logic can run; click is a fallback. */
+function pickFrom(e){
+  var o=e.target && e.target.closest ? e.target.closest('[data-c]') : null;
+  if(!o) return;
+  e.preventDefault();
+  choose(o.getAttribute('data-c'));
+}
+$('plist').addEventListener('pointerdown', pickFrom);
+$('plist').addEventListener('click', pickFrom);
+$('clr').addEventListener('click', function(e){
+  e.preventDefault();
+  $('f_store').value=''; $('storeinfo').className='banner hide'; openPicker(); $('f_store').focus();
+});
+document.addEventListener('click', function(e){
+  var p=$('pick');
+  if(p && p.contains && !p.contains(e.target)) closePicker();
+});
+
+function selected(){
+  var v=$('f_store').value.trim().toUpperCase();
+  return STORES.some(function(s){ return s.c===v; }) ? v : '';
+}
+function showStoreInfo(code){
+  var box=$('storeinfo');
+  if(!code){ box.className='banner hide'; return; }
+  var s=STORES.filter(function(x){ return x.c===code; })[0];
+  if(!s){ box.className='banner hide'; return; }
+  box.className='banner info';
+  box.innerHTML='<b>'+esc(code)+'</b> — Shipsy lists <b>'+nf(s.m)+'</b> bins here. '
+    +'Capture what is <b>physically on the floor</b>; the difference is the point of the exercise.';
+}
+
+/* The store list is EMBEDDED, not fetched. It is only ~1 KB for all 40 stores,
+   and a login screen that can fail to load on a weak warehouse signal is not
+   worth the saving. Regenerate with: npm run build-stores
+   (markers below are how that script finds the block — leave them in place.) */
+STORES = /*__STORES_START__*/[{"c":"T6HZ","m":7982},{"c":"T6SM","m":3729},{"c":"T9G8","m":5867},{"c":"T9I6","m":45750},{"c":"T9U5","m":5772},{"c":"T9U8","m":4422},{"c":"T9V1","m":18547},{"c":"T9Z2","m":11738},{"c":"TA3K","m":11371},{"c":"TBGQ","m":2316},{"c":"TBI3","m":5123},{"c":"TBKP","m":4704},{"c":"TCDN","m":5790},{"c":"TD0S","m":34374},{"c":"TD3B","m":8451},{"c":"TD9K","m":8581},{"c":"TE0C","m":7997},{"c":"TK4C","m":9279},{"c":"TL1T","m":10294},{"c":"TL3K","m":11320},{"c":"TL5C","m":5033},{"c":"TL6L","m":11739},{"c":"TL6S","m":8652},{"c":"TL6T","m":12093},{"c":"TL6V","m":6241},{"c":"TL8S","m":10555},{"c":"TL8T","m":7069},{"c":"TM0J","m":1916},{"c":"TM1O","m":6035},{"c":"TM3E","m":7030},{"c":"TM4Y","m":6399},{"c":"TM5O","m":6996},{"c":"TM5W","m":6332},{"c":"TM6P","m":950},{"c":"TM6T","m":8104},{"c":"TM8Q","m":9265},{"c":"TM9K","m":3977},{"c":"TXBR","m":8318},{"c":"TXCF","m":12534},{"c":"TZ8S","m":12861}]/*__STORES_END__*/;
+
+(function(){
+  var pre=new URLSearchParams(location.search).get('store');
+  if(pre){ var u=pre.toUpperCase(); if(STORES.some(function(s){return s.c===u;})) choose(u); }
+})();
+
+/* ---------------- restore an unfinished walk ---------------- */
+(function(){
+  var raw=SS.get(KEY); if(!raw) return;
+  try{
+    var d=JSON.parse(raw);
+    if(!d.store || !d.scans || !d.scans.length) return;
+    $('f_store').value=d.store; $('f_desig').value=d.desig||''; $('f_name').value=d.name||'';
+    $('f_emp').value=d.emp||''; $('f_num').value=d.num||'';
+    showStoreInfo(d.store);
+    var box=$('storeinfo');
+    box.className='banner';
+    box.innerHTML='<b>Unfinished walk found.</b> '+nf(d.scans.length)+' bin'+(d.scans.length>1?'s':'')
+      +' captured for <b>'+esc(d.store)+'</b>, '+nf(d.scans.length-(d.synced||0))+' not yet uploaded. '
+      +'Sign in to the same store to continue, or <a href="#" id="dropwalk">discard</a>.';
+    $('dropwalk').onclick=function(e){ e.preventDefault(); SS.del(KEY); box.className='banner hide'; };
+  }catch(e){}
+})();
+
+/* ---------------- login ---------------- */
+function bad(id,on){ $('f_'+id).className=on?'err':''; $('e_'+id).className=on?'errmsg on':'errmsg'; }
+$('start').onclick=function(){
+  var store=selected();
+  var v={desig:$('f_desig').value, name:$('f_name').value.trim(),
+         emp:$('f_emp').value.trim(), num:$('f_num').value.trim()};
+  var ok=true, first=null;
+  [['store',!!store],['desig',!!v.desig],
+   ['name',v.name.length>=2],['emp',v.emp.length>=2],['num',/^[6-9]\d{9}$/.test(v.num)]].forEach(function(p){
+    bad(p[0],!p[1]); if(!p[1]){ ok=false; if(!first) first=p[0]; }
+  });
+  if(!ok){ $('f_'+first).focus(); return; }
+
+  var btn=this; btn.disabled=true; btn.innerHTML='<span class="spin"></span>Starting…';
+  api('api/auth',{method:'POST',body:{store:store}}).catch(function(e){
+    /* An unknown store code is a real error worth stopping for. Anything else —
+       no signal, no server yet, a dead Wi-Fi point by the loading bay — must not
+       block the walk. Capture is local-first anyway; we just sync later. */
+    if(e.status===400) throw e;
+    return null;
+  }).then(function(r){
+    S.token = r ? r.token : '';
+    S.offline = !r;
+    var raw=SS.get(KEY), prev=null;
+    try{ prev=JSON.parse(raw); }catch(e){}
+    if(prev && prev.store===store && prev.scans && prev.scans.length){
+      var tk=S.token, off=S.offline;
+      S=Object.assign(S,prev); S.token=tk; S.offline=off;   // resume
+    } else {
+      S.scans=[]; S.synced=0; S.seq=0; S.submitted='';
+      S.sessionId=store+'-'+Date.now().toString(36).toUpperCase()+'-'+Math.random().toString(36).slice(2,6).toUpperCase();
+    }
+    S.store=store; S.desig=v.desig; S.name=v.name; S.emp=v.emp; S.num=v.num;
+    SEEN=Object.create(null);
+    S.scans.forEach(function(s){ SEEN[norm(s.bin)]=true; });
+    saveLocal();
+    btn.innerHTML='<span class="spin"></span>Loading bin master…';
+    return fetch('master/'+store+'.json').then(function(r2){ return r2.json(); })
+      .then(function(d){ MASTER=Object.create(null); (d.bins||[]).forEach(function(b){ MASTER[norm(b)]=true; }); })
+      .catch(function(){ MASTER=null; });
+  }).then(function(){
+    btn.disabled=false; btn.textContent='Start Scanning';
+    openScanner();
+    if(S.offline) toast('No connection — capturing offline. Scans upload when signal returns.');
+  }).catch(function(e){
+    btn.disabled=false; btn.textContent='Start Scanning';
+    if(e.status===400){ bad('store',true); $('e_store').textContent=e.message; }
+    else toast('Something went wrong starting the session. Please try again.');
+  });
+};
+
+/**
+ * Get a session token, minting one if we started offline.
+ * Resolves true when the app is online and authorised, false otherwise.
+ */
+function ensureToken(){
+  if(S.token) return Promise.resolve(true);
+  return api('api/auth',{method:'POST',body:{store:S.store}}).then(function(r){
+    S.token=r.token; S.offline=false; saveLocal(); showOffline();
+    return true;
+  }).catch(function(){ return false; });
+}
+
+function showOffline(){
+  var el=$('offbanner');
+  if(!el) return;
+  if(!S.offline){ el.innerHTML=''; return; }
+  var n=S.scans.length-S.synced;
+  el.innerHTML='<div class="banner"><b>Working offline.</b> Nothing has uploaded yet'
+    + (n?(' &mdash; <b>'+nf(n)+'</b> bin'+(n>1?'s':'')+' waiting'):'')
+    + '. Keep scanning: everything is saved on this phone and will upload by itself when the '
+    + 'connection returns. If it never does, you can download a CSV at the end.</div>';
+}
+
+function saveLocal(){ SS.set(KEY, JSON.stringify(S)); }
+
+function openScanner(){
+  $('login').className='hide'; $('done').className='hide'; $('scan').className='';
+  $('h_store').textContent=S.store;
+  $('h_who').textContent=S.name+' · '+S.emp;
+  hideHold();
+  NEEDS_MANUAL_AFTER_QR=false;
+  if(MASTER===null){
+    $('storeinfo').className='banner hide';
+    toast('Bin master unavailable — capture still works, matching happens on the server.');
+  }
+  renderList(); tick(); showOffline(); startCamera(); startTimer();
+  if(S.offline) setSync('off','Offline — saved on device');
+  window.scrollTo(0,0);
+}
+$('back').onclick=function(){ stopCamera(); flush(); $('scan').className='hide'; $('login').className=''; window.scrollTo(0,0); };
+
+/* ---------------- camera + QR ---------------- */
+function camMsg(html){ var el=$('camoff'); el.innerHTML=html; el.className='camoff'; }
+function camOk(){ $('camoff').className='camoff hide'; }
+
+function startCamera(){
+  if(!('BarcodeDetector' in window)){
+    camMsg('<div><b>This browser cannot scan QR codes.</b><br><br>Use Chrome on Android. '
+      + 'You can still type bin IDs in the field below.</div>');
+    return;
+  }
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    camMsg('<div>Camera not available on this device.<br>Type bin IDs below instead.</div>');
+    return;
+  }
+  try{ detector=new BarcodeDetector({formats:['qr_code']}); }
+  catch(e){ camMsg('<div>QR scanning unavailable.<br>Type bin IDs below instead.</div>'); return; }
+
+  navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:960}}})
+    .then(function(st){
+      stream=st; var v=$('video'); v.srcObject=st;
+      v.play().catch(function(){});
+      camOk(); scanning=true; loop();
+      track=st.getVideoTracks()[0];
+      var caps = track.getCapabilities ? track.getCapabilities() : {};
+      if(caps && caps.torch) $('torch').className='';
+    })
+    .catch(function(err){
+      var why = (err && err.name==='NotAllowedError')
+        ? 'Camera permission was denied. Allow camera access in your browser settings, then reload.'
+        : 'Could not start the camera.';
+      camMsg('<div>'+why+'<br><br>You can still type bin IDs below.</div>'
+        +'<button onclick="location.reload()">Retry</button>');
+    });
+}
+function stopCamera(){
+  scanning=false;
+  if(rafId) cancelAnimationFrame(rafId);
+  rafId=null;
+  hideHold();
+  if(stream){ stream.getTracks().forEach(function(t){ t.stop(); }); stream=null; }
+}
+function pauseDetection(){
+  scanning=false;
+  if(rafId) cancelAnimationFrame(rafId);
+  rafId=null;
+}
+function resumeDetection(){
+  if(!stream || !detector || scanning) return;
+  lastHit=Date.now();
+  scanning=true;
+  $('pause').textContent='Pause';
+  loop();
+}
+var lastHit=0;
+function loop(){
+  if(!scanning) return;
+  var v=$('video');
+  if(v.readyState>=2){
+    detector.detect(v).then(function(codes){
+      if(codes && codes.length){
+        var raw=String(codes[0].rawValue||'').trim();
+        if(raw && Date.now()-lastHit>600){ lastHit=Date.now(); onScan(raw); }
+      }
+    }).catch(function(){});
+  }
+  rafId=requestAnimationFrame(loop);
+}
+$('pause').onclick=function(){
+  if(HOLD) return;
+  if(scanning){ scanning=false; if(rafId) cancelAnimationFrame(rafId); this.textContent='Resume'; }
+  else { scanning=true; this.textContent='Pause'; loop(); }
+};
+$('torch').onclick=function(){
+  if(!track) return;
+  var on=this.getAttribute('data-on')==='1';
+  track.applyConstraints({advanced:[{torch:!on}]})
+    .then(function(){}).catch(function(){ toast('Torch not available.'); });
+  this.setAttribute('data-on', on?'0':'1');
+  this.textContent = on?'Torch':'Torch off';
+};
+
+/* ---------------- feedback ---------------- */
+var AC=null;
+function beep(kind){
+  try{
+    AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+    var o=AC.createOscillator(), g=AC.createGain();
+    o.connect(g); g.connect(AC.destination);
+    o.type = kind==='scan' ? 'square' : 'sine';
+    o.frequency.value = kind==='dup'?320:(kind==='new'?980:(kind==='scan'?720:660));
+    g.gain.setValueAtTime(.06,AC.currentTime);
+    g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+(kind==='scan' ? .22 : .13));
+    o.start(); o.stop(AC.currentTime+(kind==='scan' ? .23 : .14));
+  }catch(e){}
+  try{ if(navigator.vibrate) navigator.vibrate(kind==='dup'?[40,60,40]:(kind==='scan'?[45,35,45]:30)); }catch(e){}
+}
+function showLast(bin, cls, label){
+  var el=$('last');
+  el.className='lastscan';
+  el.innerHTML='<div class="bid">'+esc(bin)+'</div><span class="st2 '+cls+'">'+esc(label)+'</span>';
+  var ret=$('reticle'); ret.className='reticle hit';
+  clearTimeout(showLast._t); showLast._t=setTimeout(function(){ ret.className='reticle'; },400);
+}
+function hideHold(){
+  var h=$('scanhold');
+  if(h) h.className='scanhold hide';
+  HOLD=null;
+}
+function showHold(bin, cls, label, msg, buttonText, mode){
+  pauseDetection();
+  HOLD={mode:mode||'next'};
+  $('holdk').textContent = mode==='manual' ? 'QR not captured' : 'Scanned bin';
+  $('holdbin').textContent = bin;
+  $('holdstatus').className = 'pill '+cls;
+  $('holdstatus').textContent = label;
+  $('holdmsg').textContent = msg || '';
+  $('nextbin').textContent = buttonText || 'Next Bin';
+  $('scanhold').className='scanhold';
+}
+function promptManualForQr(raw){
+  var bin=String(raw||'').trim();
+  beep('dup');
+  showLast(bin.slice(0,60),'bad','QR NOT CAPTURED — TYPE MANUALLY');
+  showHold(bin.slice(0,60),'bad','INVALID QR FORMAT',
+    'QR data must be in 123-4-5 format. Type the bin number manually below.',
+    'Type Manually','manual');
+  toast('QR data not captured. Type the bin number manually.');
+}
+$('nextbin').onclick=function(){
+  if(HOLD && HOLD.mode==='manual'){
+    hideHold();
+    NEEDS_MANUAL_AFTER_QR=true;
+    $('m_bin').value='';
+    $('m_bin').placeholder='Type the bin number manually…';
+    $('m_bin').focus();
+    return;
+  }
+  hideHold();
+  resumeDetection();
+};
+
+/* ---------------- capture ---------------- */
+function onScan(raw){
+  var bin=String(raw||'').trim();
+  if(!isStandard(bin)){ promptManualForQr(bin); return; }
+  add(bin, 'scanned');
+}
+
+function add(rawBin, method){
+  var bin=String(rawBin||'').trim();
+  if(!bin){ return; }
+  if(bin.length>60){ beep('dup'); showLast(bin.slice(0,24)+'…','bad','TOO LONG — NOT A BIN ID'); return; }
+  if(method==='scanned' && !isStandard(bin)){ promptManualForQr(bin); return; }
+
+  var n=norm(bin);
+  if(SEEN[n]){ beep('dup'); showLast(bin,'dup','ALREADY CAPTURED'); return; }
+
+  SEEN[n]=true;
+  S.seq++;
+  var known = MASTER ? !!MASTER[n] : null;
+  S.scans.push({ seq:S.seq, bin:bin, method:method, at:new Date().toISOString(), known:known });
+  saveLocal();
+
+  var cls, label;
+  if(known===false){ cls='new'; label='NOT IN SYSTEM — NEW BIN'; }
+  else if(known===true){ cls='known'; label='IN SYSTEM'; }
+  else { cls='dup'; label='CAPTURED'; }
+  if(method==='scanned'){
+    beep('scan');
+    showLast(bin,cls,label);
+    showHold(bin,cls,label,'Ready for the next bin when you are.','Next Bin','next');
+  } else {
+    beep(known===false?'new':'known');
+    showLast(bin,cls,label);
+  }
+
+  renderList(); tick();
+  if(S.offline) showOffline();
+  if(S.scans.length-S.synced>=SYNC_AT) flush();
+}
+
+$('m_add').onclick=function(){ manualAdd(); };
+$('m_bin').addEventListener('keydown', function(e){ if(e.key==='Enter'){ e.preventDefault(); manualAdd(); } });
+function manualAdd(){
+  var el=$('m_bin'), v=el.value.trim().toUpperCase();
+  if(!v){ el.focus(); return; }
+  var before=S.scans.length;
+  add(v,'typed');
+  if(S.scans.length>before){
+    el.value='';
+    if(NEEDS_MANUAL_AFTER_QR){
+      NEEDS_MANUAL_AFTER_QR=false;
+      el.placeholder='Type a bin ID…';
+      resumeDetection();
+    }
+    if(isStandard(v)) toast('That is a standard-format ID — scanning its QR is faster next time.');
+  }
+  el.focus();
+}
+
+$('list').addEventListener('click', function(e){
+  var x=e.target.closest('[data-rm]');
+  if(!x) return;
+  var seq=Number(x.getAttribute('data-rm'));
+  var i=S.scans.findIndex(function(s){ return s.seq===seq; });
+  if(i<0) return;
+  if(seq<=S.synced && !confirm('This bin was already uploaded. Removing it here will NOT remove it from the sheet. Continue?')) return;
+  delete SEEN[norm(S.scans[i].bin)];
+  S.scans.splice(i,1);
+  saveLocal(); renderList(); tick();
+});
+$('clearall').onclick=function(e){
+  e.preventDefault();
+  if(!S.scans.length) return;
+  if(!confirm('Clear all '+nf(S.scans.length)+' captured bins from this device?\n\nAnything already uploaded stays in the sheet.')) return;
+  S.scans=[]; S.synced=0; S.seq=0; SEEN=Object.create(null);
+  saveLocal(); renderList(); tick();
+};
+
+/* ---------------- list ---------------- */
+function renderList(){
+  var el=$('list');
+  $('l_n').textContent='('+nf(S.scans.length)+')';
+  if(!S.scans.length){ el.innerHTML='<div class="empty">Nothing captured yet.</div>'; return; }
+  var recent=S.scans.slice(-150).reverse();
+  var h=recent.map(function(s){
+    var tag = s.known===false ? '<span class="tag new">NOT IN SYSTEM</span>'
+            : (s.known===true ? '<span class="tag known">IN SYSTEM</span>' : '');
+    var typed = s.method==='typed' ? '<span class="tag typed">TYPED</span>' : '';
+    return '<div class="item"><span class="bid">'+esc(s.bin)+'</span>'+tag+typed
+         + '<button class="x" data-rm="'+s.seq+'" aria-label="Remove">&times;</button></div>';
+  }).join('');
+  if(S.scans.length>150) h+='<div class="empty">Showing the 150 most recent of '+nf(S.scans.length)+'.</div>';
+  el.innerHTML=h;
+}
+function totals(){
+  var t={total:S.scans.length,scanned:0,typed:0,known:0,unknown:0,nonStandard:0};
+  S.scans.forEach(function(s){
+    if(s.method==='typed') t.typed++; else t.scanned++;
+    if(s.known===true) t.known++; else if(s.known===false) t.unknown++;
+    if(!isStandard(s.bin)) t.nonStandard++;
+  });
+  return t;
+}
+function tick(){
+  var t=totals();
+  $('c_tot').textContent=nf(t.total); $('c_new').textContent=nf(t.unknown);
+  $('c_known').textContent=nf(t.known); $('c_typed').textContent=nf(t.typed);
+  $('finish').textContent = t.total ? ('Finish & Submit  ('+nf(t.total)+')') : 'Finish & Submit';
+}
+
+/* ---------------- sync ---------------- */
+function setSync(state,txt){
+  $('sync').className='syncline'+(state==='busy'?' busy':(state==='off'?' off':''));
+  $('synctxt').textContent=txt;
+}
+function startTimer(){ if(TIMER) clearInterval(TIMER); TIMER=setInterval(function(){ if(S.scans.length>S.synced) flush(); }, SYNC_MS); }
+
+function flush(opts){
+  if(SYNCING || !S.store) return Promise.resolve();
+  var pending=S.scans.filter(function(s){ return s.seq>S.synced; });
+  if(!pending.length && S.token){ setSync('ok','All '+nf(S.scans.length)+' uploaded'); return Promise.resolve(); }
+
+  // Started offline? Come online first — this is how a walk that began with no
+  // signal recovers by itself once the phone reconnects.
+  if(!S.token){
+    return ensureToken().then(function(ok){
+      if(!ok){
+        setSync('off', pending.length ? (nf(pending.length)+' waiting — saved on device') : 'Offline');
+        showOffline();
+        return;
+      }
+      toast('Back online — uploading.');
+      return flush(opts);
+    });
+  }
+
+  var batch=pending.slice(0,MAX_BATCH);
+  SYNCING=true; setSync('busy','Uploading '+nf(batch.length)+'…');
+
+  return api('api/scan',{method:'POST',keepalive:!!(opts&&opts.keepalive),body:{
+    store:S.store, sessionId:S.sessionId,
+    who:{name:S.name,emp:S.emp,desig:S.desig,num:S.num},
+    scans:batch.map(function(s){ return {seq:s.seq,bin:s.bin,method:s.method,at:s.at}; })
+  }}).then(function(r){
+    SYNCING=false;
+    S.synced=Math.max(S.synced, batch[batch.length-1].seq);
+    saveLocal();
+    var left=S.scans.filter(function(s){ return s.seq>S.synced; }).length;
+    setSync('ok', left ? (nf(left)+' waiting to upload') : ('All '+nf(S.scans.length)+' uploaded'));
+    showOffline();
+    if(left) return flush(opts);
+  }).catch(function(e){
+    SYNCING=false;
+    if(e.status===401||e.status===403){
+      // Token expired mid-walk: drop it and let ensureToken() mint a fresh one
+      // on the next sync rather than stranding the person.
+      S.token=''; S.offline=true; saveLocal();
+      setSync('off','Session expired — retrying');
+    } else {
+      setSync('off', nf(pending.length)+' waiting — saved on device');
+    }
+    showOffline();
+  });
+}
+window.addEventListener('online', function(){ flush(); });
+document.addEventListener('visibilitychange', function(){ if(document.visibilityState==='hidden') flush({keepalive:true}); });
+window.addEventListener('pagehide', function(){ flush({keepalive:true}); });
+
+/* ---------------- finish ---------------- */
+$('finish').onclick=function(){
+  var t=totals();
+  if(!t.total){ toast('Nothing captured yet.'); return; }
+  stopCamera();
+  $('d_n').textContent=nf(t.total);
+  var s=STORES.filter(function(x){ return x.c===S.store; })[0];
+  $('d_sum').innerHTML =
+      row('Store code',S.store)+row('Captured by',S.name+' ('+S.emp+')')
+    + row('Total bins captured',nf(t.total))
+    + row('Scanned by QR',nf(t.scanned))+row('Typed manually',nf(t.typed))
+    + row('Already in Shipsy',nf(t.known))
+    + row('NOT in Shipsy',nf(t.unknown))
+    + row('Non-standard format',nf(t.nonStandard))
+    + (s?row('Shipsy master size',nf(s.m)):'')
+    + (s?row('Difference vs master',nf(t.total-s.m)):'');
+  $('d_pre').className='card'; $('d_post').className='card hide';
+  $('scan').className='hide'; $('done').className=''; window.scrollTo(0,0);
+};
+function row(k,v){ return '<div class="sumrow"><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>'; }
+$('reopen').onclick=function(){ $('done').className='hide'; $('scan').className=''; startCamera(); window.scrollTo(0,0); };
+
+$('dosubmit').onclick=function(){
+  var btn=this; btn.disabled=true; btn.innerHTML='<span class="spin"></span>Uploading…';
+  flush().then(function(){
+    var left=S.scans.filter(function(s){ return s.seq>S.synced; }).length;
+    if(left && !S.token){
+      // Never lost, just not sent. Offer the CSV rather than a dead end.
+      throw new Error('OFFLINE');
+    }
+    if(left) throw new Error(nf(left)+' bins could not be uploaded. Check your connection and try again.');
+    return api('api/scan',{method:'POST',body:{
+      store:S.store, sessionId:S.sessionId, final:true, scans:[],
+      who:{name:S.name,emp:S.emp,desig:S.desig,num:S.num}, totals:totals()
+    }});
+  }).then(function(){
+    btn.disabled=false; btn.textContent='Submit census';
+    S.submitted=S.sessionId; saveLocal();
+    var t=totals();
+    $('d_receipt').innerHTML =
+        '<div class="sumrow"><span>Session ID</span><b><span class="code">'+esc(S.sessionId)+'</span></b></div>'
+      + row('Bins uploaded',nf(t.total))
+      + row('Flagged NOT in Shipsy',nf(t.unknown))
+      + row('Submitted at', new Date().toLocaleString('en-IN'))
+      + '<p class="sub" style="margin:14px 0 0">Saved to the census sheet. Rows where the bin is not in the Shipsy master are highlighted there for the central team.</p>';
+    $('d_pre').className='card hide'; $('d_post').className='card';
+    toast('Census submitted');
+  }).catch(function(e){
+    btn.disabled=false; btn.textContent='Submit census';
+    if(e && e.message==='OFFLINE'){
+      var t=totals();
+      $('d_receipt').innerHTML =
+          '<div class="banner"><b>Still offline &mdash; nothing has uploaded.</b><br>'
+        + 'All <b>'+nf(t.total)+'</b> captured bins are safe on this phone. Two options:<br><br>'
+        + '<b>1.</b> Get to a signal and press <b>Submit census</b> again &mdash; it will upload by itself.<br>'
+        + '<b>2.</b> If that is not possible, download the CSV below and send it to the central team.<br><br>'
+        + 'Do not clear this page or reinstall the browser until one of those is done.</div>'
+        + row('Store code',S.store) + row('Captured by',S.name+' ('+S.emp+')')
+        + row('Bins captured',nf(t.total)) + row('Not in Shipsy',nf(t.unknown));
+      $('d_pre').className='card'; $('d_post').className='card';
+      toast('No connection — download the CSV or retry later.');
+      return;
+    }
+    toast(e.message||'Upload failed. Your scans are safe on this device.');
+  });
+};
+$('again').onclick=function(){
+  if(!confirm('Start a fresh walk? The submitted data stays in the sheet.')) return;
+  SS.del(KEY);
+  S.scans=[]; S.synced=0; S.seq=0; S.submitted=''; SEEN=Object.create(null);
+  S.sessionId=S.store+'-'+Date.now().toString(36).toUpperCase()+'-'+Math.random().toString(36).slice(2,6).toUpperCase();
+  saveLocal(); renderList(); tick();
+  $('done').className='hide'; $('scan').className=''; startCamera(); window.scrollTo(0,0);
+};
+
+/* ---------------- local CSV ---------------- */
+$('dl').onclick=function(){
+  var out=[['Session ID','Seq','Captured At','Store Code','Captured By','Employee ID','Designation','Contact Number','Bin ID','Method','Format','In Shipsy Master']];
+  S.scans.forEach(function(s){
+    out.push([S.sessionId,s.seq,s.at,S.store,S.name,S.emp,S.desig,S.num,s.bin,
+              s.method==='typed'?'Typed':'Scanned', isStandard(s.bin)?'Standard':'Non-standard',
+              s.known===true?'YES':(s.known===false?'NO':'')]);
+  });
+  var csv=out.map(function(r){ return r.map(function(c){ return '"'+String(c).replace(/"/g,'""')+'"'; }).join(','); }).join('\r\n');
+  var b=new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8;'}), u=URL.createObjectURL(b);
+  var a=document.createElement('a'); a.href=u;
+  a.download='BinCensus_'+S.store+'_'+S.emp+'_'+new Date().toISOString().slice(0,10)+'.csv';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(u);
+  toast('CSV downloaded');
+};
+</script>
+</body>
+</html>

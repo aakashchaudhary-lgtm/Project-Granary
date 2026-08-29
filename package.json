@@ -1,0 +1,16 @@
+{
+  "name": "bin-floor-census",
+  "version": "1.0.0",
+  "private": true,
+  "description": "QR floor census of physical bins across 40 Mumbai stores. Vercel functions + Google Sheets.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "setup": "node scripts/setup-sheet.js",
+    "build-stores": "node scripts/build-stores.js",
+    "test": "node scripts/test.js && node scripts/test-ui.js",
+    "dev": "vercel dev"
+  },
+  "dependencies": {}
+}
